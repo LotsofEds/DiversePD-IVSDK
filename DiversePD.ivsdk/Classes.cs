@@ -20,6 +20,10 @@ namespace DiversePD.ivsdk
         public List<eWeaponType> pass1Weap = new List<eWeaponType>();
         public List<eWeaponType> pass2Weap = new List<eWeaponType>();
         public List<eWeaponType> pass3Weap = new List<eWeaponType>();
+        public List<int> driverArmor = new List<int>();
+        public List<int> pass1Armor = new List<int>();
+        public List<int> pass2Armor = new List<int>();
+        public List<int> pass3Armor = new List<int>();
 
         public WantedLevelData()
         {

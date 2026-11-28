@@ -43,6 +43,10 @@ namespace DiversePD.ivsdk
         private static int p1Weap;
         private static int p2Weap;
         private static int p3Weap;
+        private static int dArmr;
+        private static int p1Armr;
+        private static int p2Armr;
+        private static int p3Armr;
 
         private static bool isSpawning;
         private static int timeToSpawn = 20;
@@ -71,9 +75,14 @@ namespace DiversePD.ivsdk
         {
             Initialized += Main_Initialized;
             Uninitialize += Main_Uninitialize;
+            IngameStartup += Main_IngameStartup;
             Tick += Main_Tick;
         }
 
+        private void Main_IngameStartup(object sender, EventArgs e)
+        {
+            fTimer = 0;
+        }
         private void Main_Uninitialize(object sender, EventArgs e)
         {
             for (int i = 0; i < 7; i++)
@@ -181,6 +190,10 @@ namespace DiversePD.ivsdk
                 string p1WeapString = settings.GetValue(i.ToString() + " STAR", "Front Passenger Weapon", "");
                 string p2WeapString = settings.GetValue(i.ToString() + " STAR", "Back Left Passenger Weapon", "");
                 string p3WeapString = settings.GetValue(i.ToString() + " STAR", "Back Right Passenger Weapon", "");
+                string dArmrString = settings.GetValue(i.ToString() + " STAR", "Driver Armor", "");
+                string p1ArmrString = settings.GetValue(i.ToString() + " STAR", "Front Passenger Armor", "");
+                string p2ArmrString = settings.GetValue(i.ToString() + " STAR", "Back Left Passenger Armor", "");
+                string p3ArmrString = settings.GetValue(i.ToString() + " STAR", "Back Right Passenger Armor", "");
 
                 foreach (var modelName in vehString.Split(','))
                     wantedLevelDatas[i].vehModels.Add(modelName.ToString());
@@ -236,6 +249,27 @@ namespace DiversePD.ivsdk
                 {
                     eWeaponType weaponType = (eWeaponType)Enum.Parse(typeof(eWeaponType), modelName.Trim(), true);
                     wantedLevelDatas[i].pass3Weap.Add(weaponType);
+                }
+
+                foreach (var modelName in dArmrString.Split(','))
+                {
+                    int armrAmount = int.Parse(modelName.Trim());
+                    wantedLevelDatas[i].driverArmor.Add(armrAmount);
+                }
+                foreach (var modelName in p1ArmrString.Split(','))
+                {
+                    int armrAmount = int.Parse(modelName.Trim());
+                    wantedLevelDatas[i].pass1Armor.Add(armrAmount);
+                }
+                foreach (var modelName in p2ArmrString.Split(','))
+                {
+                    int armrAmount = int.Parse(modelName.Trim());
+                    wantedLevelDatas[i].pass2Armor.Add(armrAmount);
+                }
+                foreach (var modelName in p3ArmrString.Split(','))
+                {
+                    int armrAmount = int.Parse(modelName.Trim());
+                    wantedLevelDatas[i].pass3Armor.Add(armrAmount);
                 }
             }
 
@@ -447,11 +481,13 @@ namespace DiversePD.ivsdk
                     GIVE_PED_HELMET(pedHandl);
             }
         }
-        private void SpawnPedInVeh(string pModel, int pedHandle, int pWeap)
+        private void SpawnPedInVeh(string pModel, int pedHandle, int pWeap, int pArmr)
         {
             CheckPedComponents(pModel, pedHandle);
             if (pWeap > 0)
                 GIVE_WEAPON_TO_CHAR(pedHandle, pWeap, -1, true);
+            if (pArmr > 0)
+                ADD_ARMOUR_TO_CHAR(pedHandle, pArmr);
 
             SET_CHAR_WILL_DO_DRIVEBYS(pedHandle, true);
             SET_PED_PATH_MAY_DROP_FROM_HEIGHT(pedHandle, true);
@@ -505,15 +541,18 @@ namespace DiversePD.ivsdk
                     if (IS_THIS_MODEL_A_HELI((uint)GET_HASH_KEY(carModel)) || IS_THIS_MODEL_A_PLANE((uint)GET_HASH_KEY(carModel)))
                         isFlying = true;
 
-                    if (isFlying || (isBoat && GET_RANDOM_WATER_NODE(PlayerPos.X, PlayerPos.Y, PlayerPos.Z, SpawnDist + 10.0f, true, true, false, false, out nodePos.X, out nodePos.Y, out nodePos.Z, out nodeHdng)) || (!isBoat && GET_RANDOM_CAR_NODE(PlayerPos.X, PlayerPos.Y, PlayerPos.Z, SpawnDist + 10.0f, true, true, false, out nodePos.X, out nodePos.Y, out nodePos.Z, out nodeHdng)))
+                    if (isFlying || (isBoat && GET_RANDOM_WATER_NODE(PlayerPos.X, PlayerPos.Y, PlayerPos.Z, SpawnDist + 10.0f, true, true, false, false, out nodePos.X, out nodePos.Y, out nodePos.Z, out nodeHdng))
+                        || (!isBoat && GET_RANDOM_CAR_NODE(PlayerPos.X, PlayerPos.Y, PlayerPos.Z, SpawnDist + 10.0f, true, true, false, out nodePos.X, out nodePos.Y, out nodePos.Z, out nodeHdng)))
                     {
                         if (isFlying)
                         {
                             nodePos = PlayerPos.Around(SpawnDist);
                             nodePos.Z = PlayerPos.Z;
                         }
+                        Vector2 node2D = new Vector2(nodePos.X, nodePos.Y);
+                        Vector2 plyrPos2D = new Vector2(PlayerPos.X, PlayerPos.Y);
 
-                        if ((nodePos - PlayerPos).Length() >= SpawnDist)
+                        if ((node2D - plyrPos2D).Length() >= SpawnDist)
                         {
                             if (isFlying)
                             {
@@ -535,7 +574,7 @@ namespace DiversePD.ivsdk
 
                             CREATE_CHAR_INSIDE_CAR(v, 3, (uint)GET_HASH_KEY(driverModel), out p1);
 
-                            SpawnPedInVeh(driverModel, p1, dWeap);
+                            SpawnPedInVeh(driverModel, p1, dWeap, dArmr);
 
                             if (veh.GetMaximumNumberOfPassengers() > 0)
                             {
@@ -544,7 +583,7 @@ namespace DiversePD.ivsdk
                                     if (HAS_MODEL_LOADED(GET_HASH_KEY(pass1Model)))
                                         CREATE_CHAR_AS_PASSENGER(v, 3, (uint)GET_HASH_KEY(pass1Model), 0, out p2);
 
-                                    SpawnPedInVeh(pass1Model, p2, p1Weap);
+                                    SpawnPedInVeh(pass1Model, p2, p1Weap, p1Armr);
                                 }
 
                                 if (veh.GetMaximumNumberOfPassengers() > 1 && pass2Model != "none")
@@ -552,14 +591,14 @@ namespace DiversePD.ivsdk
                                     if (HAS_MODEL_LOADED(GET_HASH_KEY(pass2Model)))
                                         CREATE_CHAR_AS_PASSENGER(v, 3, (uint)GET_HASH_KEY(pass2Model), 1, out p3);
 
-                                    SpawnPedInVeh(pass2Model, p3, p2Weap);
+                                    SpawnPedInVeh(pass2Model, p3, p2Weap, p2Armr);
                                 }
                                 if (veh.GetMaximumNumberOfPassengers() > 2 && pass3Model != "none")
                                 {
                                     if (HAS_MODEL_LOADED(GET_HASH_KEY(pass3Model)))
                                         CREATE_CHAR_AS_PASSENGER(v, 3, (uint)GET_HASH_KEY(pass3Model), 2, out p4);
 
-                                    SpawnPedInVeh(pass3Model, p4, p3Weap);
+                                    SpawnPedInVeh(pass3Model, p4, p3Weap, p3Armr);
                                 }
                             }
 
@@ -624,7 +663,7 @@ namespace DiversePD.ivsdk
                     }
                 }
             }
-            else
+            else if (GET_CREATE_RANDOM_COPS())
             {
                 CheckListCount(wantedIndex);
 
@@ -648,6 +687,11 @@ namespace DiversePD.ivsdk
                 p1Weap = (int)wantedLevelDatas[wantedIndex].pass1Weap[listNum];
                 p2Weap = (int)wantedLevelDatas[wantedIndex].pass2Weap[listNum];
                 p3Weap = (int)wantedLevelDatas[wantedIndex].pass3Weap[listNum];
+
+                dArmr = wantedLevelDatas[wantedIndex].driverArmor[listNum];
+                p1Armr = wantedLevelDatas[wantedIndex].pass1Armor[listNum];
+                p2Armr = wantedLevelDatas[wantedIndex].pass2Armor[listNum];
+                p3Armr = wantedLevelDatas[wantedIndex].pass3Armor[listNum];
 
                 SpawnPigs();
             }
